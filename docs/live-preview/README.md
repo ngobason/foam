@@ -1,5 +1,7 @@
 # Foam Live Preview
 
+**Current status — 2026-12-13:** Phase04.2 is functionally accepted for the tested Windows scope after architect review and completed user UAT. Phase04.3 is next planned, not started. The earlier handoff states below are retained as history; current evidence and limitations are in Progress.
+
 Live Preview extends Foam with an interactive Markdown editor in VS Code. The project documentation supports implementation, maintenance, evaluation, and capstone reporting. Obsidian is the UX reference. Use original implementation and assets.
 
 | Document | Purpose |
@@ -20,3 +22,5 @@ Live Preview extends Foam with an interactive Markdown editor in VS Code. The pr
 The specification defines user-visible acceptance. The architecture and ADRs record design intent. Keep measured results and runtime observations in the validation and progress records.
 
 Phase04.1 is functionally accepted for the tested Windows scope; Phase04.2 is next planned, not started. [Progress](PROGRESS.md) records final user5/5, architect approval and retained risks; the [selection investigation](design/CROSS_BOUNDARY_SELECTION.md) preserves historical gates separately from current acceptance.
+
+Phase04.2 now implements headings and inline formatting for review and manual UAT; the preceding sentence records the Phase04.1 handoff state. See the [engine design](design/DECORATION_ENGINE.md#phase-042-implementation--2026-12-13) and [formatting fixture](../../packages/foam-vscode/src/vscode/features/live-editor/test/formatting.md). Phase04.3 has not started.

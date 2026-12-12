@@ -1,5 +1,7 @@
 # Delivery roadmap
 
+**Current status — 2026-12-13:** Phase04.2 is functionally accepted for the tested Windows scope after architect review and completed user UAT. Phase04.3 is next planned; it is not authorized or started by this closure. Earlier planning/handoff entries below remain historical. Platform gaps, Oxlint restrictions, historical Light Modern instability and ADR-005 deferrals remain. Phase04.4 review candidates: heading underline/typography, possibly muted-yellow highlight, Setext underline-row presentation, inline-code appearance, and responsive layout/spacing. These are non-blocking candidates for review, not approved mandatory design changes.
+
 Each phase can close when its exit evidence is recorded in [Progress](PROGRESS.md). The order reflects technical dependencies. Release checks span the final system.
 
 | Phase | Depends on | Deliverable | Exit evidence |
@@ -18,3 +20,5 @@ Phase 3 acceptance scope: Phase 3 retains ADR-005, immediate synchronization and
 Phase 04.1 implements the [decoration foundation](design/DECORATION_ENGINE.md) and strong-emphasis slice only. **Functionally accepted for the tested Windows scope on2026-12-13:** user final physical UAT5/5, earlier production UAT passing and architect approval. Actual automated outcomes and historical failures remain in Progress. The intermittent Light Modern empty-selection failure is an accepted tracked validation risk: retain its diagnostics/assertions and revisit in **Phase04.4**, or sooner if reproduced. CDP input-delivery limitations, cross-platform/Web/remote gaps, the Oxlint environment limitation and ADR-005 deferrals remain.
 
 **Next planned implementation: Phase04.2.** It and the other Markdown renderers have not started. Phase4 as a whole is not complete. Git checkpoint preparation does not authorize Phase04.2 implementation or publishing.
+
+Phase04.2 was subsequently authorized from `b3df1b8b` and implements headings plus strong/emphasis/strike/highlight/inline-code for review/UAT. The entry above is the previous handoff state. No lists, tasks, blockquotes, callouts, fenced blocks, tables, math, images or Foam renderers were added. Phase04.3 remains unstarted; Phase04.4 retains the broader typography and historical Light Modern validation-risk follow-up.
