@@ -2,9 +2,8 @@
 //
 // Releases foam-vscode to the VS Code Marketplace and OpenVSX.
 //
-// Invoked by the workspace `release` script. Steps are explicit (not
-// relying on vsce's `vscode:prepublish` lifecycle hook) so the flow is
-// inspectable from this single file.
+// Invoked by the workspace `release` script. Packaging runs the shared
+// vscode:prepublish checks and builds, including both Webviews after clean.
 //
 // Both registries authenticate through GitHub Actions OIDC (trusted
 // publishing), so this only publishes from a workflow job with
@@ -15,11 +14,8 @@ const { execSync } = require('child_process');
 
 const run = cmd => execSync(cmd, { stdio: 'inherit' });
 
-// 1. Clean + production build for both Node and web targets
-//    (was: vscode:prepublish).
+// 1. Clean; package's vscode:prepublish rebuilds all required assets.
 run('yarn clean');
-run('yarn build:node --production');
-run('yarn build:web --production');
 
 // 2. Package the .vsix.
 run('yarn package');

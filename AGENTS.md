@@ -2,6 +2,10 @@
 
 Guidance for coding agents working in this repository — Claude Code, Codex, Cursor, Copilot, or anything else that reads this file. The same rules apply to humans; [CONTRIBUTING.md](CONTRIBUTING.md) covers setup and the PR flow.
 
+## Live Preview project
+
+Start with [docs/live-preview/README.md](docs/live-preview/README.md) for the project specification, accepted architecture, verification plan, and current phase. Keep the feature under `packages/foam-vscode/src/vscode/features/live-editor/`. Use the shared Foam instance, keep Markdown edits in the VS Code `TextDocument`, and keep host dependencies out of the CodeMirror Webview. Work to the requested phase and record measured results separately from design decisions.
+
 ## How to work
 
 **Build the smallest thing that covers today's behavior.** Don't add UI affordances nobody asked for. Don't parameterize or scope for cases the runtime never exercises (per-workspace state in a single-workspace extension, per-folder watchers with an identical glob). Don't add machinery for hypothetical futures. If you think generality will be needed later, say so and leave it out — it can be added when something actually requires it.

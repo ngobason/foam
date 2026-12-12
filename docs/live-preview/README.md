@@ -1,0 +1,19 @@
+# Foam Live Preview
+
+Live Preview extends Foam with an interactive Markdown editor in VS Code. The project documentation supports implementation, maintenance, evaluation, and capstone reporting. Obsidian is the UX reference. Use original implementation and assets.
+
+| Document | Purpose |
+| --- | --- |
+| [Specification](SPEC.md) | Product requirements and evidence needed for acceptance |
+| [Upstream analysis](UPSTREAM_ANALYSIS.md) | Findings tied to the audited Foam commit |
+| [Architecture](ARCHITECTURE.md) | Components, dependencies, boundaries, and build outputs |
+| [RPC protocol](design/RPC_PROTOCOL.md) | Versioned host and Webview messages and external integration boundary |
+| [Document synchronization](design/DOCUMENT_SYNC.md) | Edit ordering, reconciliation, and source preservation |
+| [Live indexing](design/LIVE_INDEXING.md) | Buffer-aware updates to the existing Foam models |
+| [Roadmap](ROADMAP.md) | Dependencies and exit criteria for all eight phases |
+| [Test plan](testing/TEST_PLAN.md) | Verification matrix and evidence to collect |
+| [Baseline validation](testing/BASELINE_VALIDATION.md) | Environment and observed upstream command outcomes |
+| [Progress](PROGRESS.md) | Designed, implemented, and verified work |
+| [Decision records](decisions/) | Alternatives, consequences, and evidence still needed |
+
+The specification defines user-visible acceptance. The architecture and ADRs record design intent. Keep measured results and runtime observations in the validation and progress records.

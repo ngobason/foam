@@ -1,0 +1,86 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  color: var(--vscode-editor-foreground);
+  background: var(--vscode-editor-background);
+}
+body {
+  display: flex;
+  flex-direction: column;
+}
+#editor {
+  flex: 1;
+  min-height: 0;
+}
+#status:not([hidden]) {
+  padding: 8px 16px;
+  color: var(--vscode-inputValidation-warningForeground);
+  background: var(--vscode-inputValidation-warningBackground);
+  border-bottom: 1px solid var(--vscode-inputValidation-warningBorder);
+}
+.cm-editor {
+  height: 100%;
+  color: var(--vscode-editor-foreground);
+  background: var(--vscode-editor-background);
+}
+.cm-scroller {
+  overflow: auto;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+  font-weight: var(--vscode-editor-font-weight);
+}
+.cm-content {
+  padding: 16px 0;
+  caret-color: var(--vscode-editorCursor-foreground);
+}
+.cm-line {
+  padding: 0 16px;
+}
+.cm-editor.cm-focused {
+  outline: none;
+}
+.cm-editor .cm-gutters {
+  color: var(--vscode-editorLineNumber-foreground);
+  background: var(--vscode-editor-background);
+  border: none;
+}
+.cm-editor .cm-activeLine,
+.cm-editor .cm-activeLineGutter {
+  background: var(--vscode-editor-lineHighlightBackground);
+}
+.cm-editor .cm-cursor {
+  border-left-color: var(--vscode-editorCursor-foreground);
+}
+/* Match the drawn selection layer, including CodeMirror's focused rule. */
+#editor .cm-editor {
+  --foam-selection-fallback: color-mix(
+    in srgb,
+    var(--vscode-editor-foreground) 18%,
+    var(--vscode-editor-background)
+  );
+}
+#editor .cm-editor .cm-selectionBackground {
+  background: var(
+    --vscode-editor-inactiveSelectionBackground,
+    var(--foam-selection-fallback)
+  );
+}
+#editor .cm-editor.cm-focused .cm-selectionBackground {
+  background: var(
+    --vscode-editor-selectionBackground,
+    var(--foam-selection-fallback)
+  );
+}
+#editor .cm-editor .foam-selected-text,
+#editor .cm-editor .foam-selected-text * {
+  color: var(--vscode-editor-foreground);
+}
+#editor .cm-editor.cm-focused .foam-selected-text,
+#editor .cm-editor.cm-focused .foam-selected-text * {
+  color: var(
+    --vscode-editor-selectionForeground,
+    var(--vscode-editor-foreground)
+  );
+}

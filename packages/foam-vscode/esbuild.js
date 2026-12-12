@@ -25,8 +25,8 @@ function getEntry() {
 const platform = getPlatform();
 const entry = getEntry();
 assert(
-  ['web', 'node'].includes(platform),
-  'Platform must be "web" or "node".'
+  ['web', 'node', 'webview'].includes(platform),
+  'Platform must be "web", "node", or "webview".'
 );
 assert(['extension', 'cli'].includes(entry), 'Entry must be "extension" or "cli".');
 assert(
@@ -56,6 +56,15 @@ const versionDefines = {
 
 const config = {
   extension: {
+    webview: {
+      platform: 'browser',
+      format: 'iife',
+      target: 'es2022',
+      outfile: 'out/webviews/live-preview/editor.js',
+      entryPoints: ['src/vscode/features/live-editor/webview/editor.ts'],
+      plugins: [],
+      external: [],
+    },
     web: {
       platform: 'browser',
       format: 'cjs',

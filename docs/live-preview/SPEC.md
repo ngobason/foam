@@ -1,0 +1,18 @@
+# Live Preview product specification
+
+Foam users can work in a single interactive note editor and keep the existing knowledge-management workflows. Markdown files are the sole note document format. The project targets VS Code Desktop first and ultimately an authenticated partner Web App using OpenVSCode Server or code-server.
+
+| ID | Requirement and acceptance evidence |
+| --- | --- |
+| LP-01 | Given a workspace Markdown note, users can opt into `foam.livePreviewEditor`, a CodeMirror 6 Webview backed by `CustomTextEditorProvider`, and reopen the same file in the native editor. Verify in a real VS Code window. |
+| LP-02 | Given a note containing headings, bold, italic, strikethrough, highlights, blockquotes, callouts, lists, tasks, syntax-highlighted code blocks, tables, KaTeX, Mermaid, Markdown images, and wikilink images, Live Preview presents those constructs. Syntax trees, decorations, and widgets reveal source around the cursor or selection and hide eligible syntax elsewhere. Verify with Markdown fixtures and UI tests. |
+| LP-03 | Given rendered Markdown, navigating or revealing syntax preserves the source. Toggling a task edits its source marker only. Round trips preserve YAML frontmatter, whitespace, Unicode, line endings, and original formatting within the supported VS Code editor and encoding behavior. Verify against exact text and file bytes appropriate to each fixture. |
+| LP-04 | Given edits from the native editor or Live Preview, open panels converge on the same `TextDocument`. Undo/Redo, Auto-save, conflict recovery, dirty state, and native editor interoperability preserve accepted text and keep unacknowledged input recoverable. Verify with real editor tests, including a save-time Foam wikilink update. |
+| LP-05 | Given a Foam workspace, Live Preview uses the existing FoamWorkspace, FoamGraph, FoamTags, resource resolution, backlinks, and note operations. Wikilink, heading, and tag completion, hover, Ctrl/Cmd-click navigation, and placeholder creation follow Foam semantics. Verify with domain fixtures and UI tests. |
+| LP-06 | Given a link to a note or section, users can transclude its content and navigate to the source. Given dirty changes to links or tags, Graph, Backlinks, and Tags update through the existing models before save. Verify in a real workspace with discard and rename cases. |
+| LP-07 | Given a valid clipboard image or dropped image, users can import it as a local attachment and insert a Markdown reference. Existing local images render through both supported link styles. Failed or interrupted imports preserve recoverable state and avoid broken references. Verify on the supported hosts. |
+| LP-08 | Given existing Foam workflows, native editing, Markdown preview, Graph, Connections, and note operations remain usable when the Live Preview feature is present. Verify against the upstream build and regression suites. |
+| LP-09 | Given the release VSIX, a clean installation contains both extension-host bundles and all Webview assets, including Graph and CodeMirror. Opening and editing a note requires no runtime CDN access. Verify from the archive and a clean-profile smoke test. |
+| LP-10 | Given an authenticated partner session, external navigation opens an authorized note inside its isolated workspace in the hosted IDE. An optional external synchronization hook reports saved revisions when configured. Verify in the selected deployment, including cross-workspace denial and repeat delivery. |
+
+Obsidian is the primary interaction reference. Design and implementation decisions are recorded in the [architecture](ARCHITECTURE.md) and [ADRs](decisions/). See the [roadmap](ROADMAP.md) for delivery order and the [test plan](testing/TEST_PLAN.md) for fixtures and execution.

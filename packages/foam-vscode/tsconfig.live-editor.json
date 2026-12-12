@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "strict": true, "noEmit": true },
+  "include": ["src/vscode/features/live-editor/**/*.ts"],
+  "exclude": [
+    "src/vscode/features/live-editor/webview",
+    "src/vscode/features/live-editor/**/*.ui.ts"
+  ]
+}

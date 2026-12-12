@@ -2,6 +2,8 @@
 .vscode-test/**
 .vscode-test-user-data/**
 out/test/**
+out/ui-test-results/**
+.agent/**
 out/**/*.test.*
 out/**/*.spec.*
 test-data/**
