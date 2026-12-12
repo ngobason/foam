@@ -1085,6 +1085,7 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
+    "@lezer/markdown": "^1.0.0",
     "@microsoft/applicationinsights-common": "3.4.1",
     "@vscode/extension-telemetry": "1.5.1",
     "dayjs": "^1.11.13",

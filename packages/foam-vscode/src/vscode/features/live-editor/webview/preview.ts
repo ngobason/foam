@@ -52,18 +52,31 @@ export class InlinePreview {
       return;
     this.active = active;
     this.decorations = Decoration.set(
-      this.syntax.flatMap((syntax, i) => [
-        Decoration.mark({ class: syntax.className }).range(
-          syntax.content.from,
-          syntax.content.to
-        ),
-        ...syntax.delimiters.map(range =>
+      this.syntax.flatMap((syntax, i) => {
+        const decorations = syntax.delimiters.map(range =>
           (active[i] ? showDelimiter : hideDelimiter).range(
             range.from,
             range.to
           )
-        ),
-      ]),
+        );
+        if (syntax.content.from < syntax.content.to)
+          decorations.push(
+            Decoration.mark({ class: syntax.className }).range(
+              syntax.content.from,
+              syntax.content.to
+            )
+          );
+        if (syntax.lineClassName) {
+          const last = state.doc.lineAt(syntax.content.to).number;
+          for (let n = state.doc.lineAt(syntax.from).number; n <= last; n++)
+            decorations.push(
+              Decoration.line({ class: syntax.lineClassName }).range(
+                state.doc.line(n).from
+              )
+            );
+        }
+        return decorations;
+      }),
       true
     );
   }

@@ -16,7 +16,7 @@ import {
   defaultHighlightStyle,
   syntaxHighlighting,
 } from '@codemirror/language';
-import { markdown } from '@codemirror/lang-markdown';
+import { liveMarkdown } from './markdown';
 import { livePreview } from './preview';
 import { nativeDrag } from './native-drag';
 import { isHostMessage, isSnapshot } from '../shared/protocol';
@@ -133,7 +133,7 @@ const receive = (message: HostMessage) => {
       state: EditorState.create({
         doc: projection.text,
         extensions: [
-          markdown(),
+          liveMarkdown,
           nativeDrag,
           livePreview,
           syntaxHighlighting(defaultHighlightStyle),

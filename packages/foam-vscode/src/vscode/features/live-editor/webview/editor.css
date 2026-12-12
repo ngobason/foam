@@ -47,6 +47,74 @@ body {
 .foam-preview-strong {
   font-weight: bold;
 }
+.foam-preview-emphasis {
+  font-style: italic;
+}
+.foam-preview-strike {
+  text-decoration: line-through;
+}
+.foam-preview-heading {
+  font-weight: 700;
+  line-height: 1.4;
+}
+.foam-preview-h1 {
+  font-size: 1.65em;
+}
+.foam-preview-h2 {
+  font-size: 1.5em;
+}
+.foam-preview-h3 {
+  font-size: 1.35em;
+}
+.foam-preview-h4 {
+  font-size: 1.2em;
+}
+.foam-preview-h5 {
+  font-size: 1.1em;
+}
+.foam-preview-h6 {
+  font-size: 1.05em;
+}
+.foam-preview-highlight {
+  background-color: var(
+    --vscode-editor-findMatchHighlightBackground,
+    var(--vscode-editor-selectionBackground)
+  );
+  outline: 1px solid var(--vscode-editor-findMatchHighlightBorder, transparent);
+}
+.foam-preview-code {
+  color: var(
+    --vscode-textPreformat-foreground,
+    var(--vscode-editor-foreground)
+  );
+  background-color: var(
+    --vscode-textCodeBlock-background,
+    var(--vscode-editor-background)
+  );
+  border-radius: 2px;
+  padding-inline: 0.15em;
+}
+/* Opaque inline fills must not conceal the native selected-text paint. */
+#editor .cm-focused .foam-preview-code::selection,
+#editor .cm-focused .foam-preview-code *::selection,
+#editor .cm-focused .foam-preview-highlight::selection,
+#editor .cm-focused .foam-preview-highlight *::selection {
+  background-color: var(
+    --vscode-editor-selectionBackground,
+    var(--foam-selection-fallback)
+  ) !important;
+}
+#editor .foam-selected-text .foam-preview-code,
+#editor .foam-selected-text .foam-preview-highlight,
+#editor .foam-preview-code .foam-selected-text,
+#editor .foam-preview-code.foam-selected-text,
+#editor .foam-preview-highlight .foam-selected-text,
+#editor .foam-preview-highlight.foam-selected-text {
+  background-color: var(
+    --vscode-editor-inactiveSelectionBackground,
+    var(--foam-selection-fallback)
+  );
+}
 /* Scope to revealed source, including nested syntax-highlighter spans. */
 .cm-editor .foam-preview-delimiter,
 .cm-editor .foam-preview-delimiter * {

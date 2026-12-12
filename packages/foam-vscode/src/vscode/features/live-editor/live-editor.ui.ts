@@ -522,11 +522,7 @@ test('observes Foam save hooks, auto-saves and restores dirty text after reload'
   await window.runCommand('View: Reopen Editor With...');
   await window.page.getByRole('option', { name: /Foam Live Preview/ }).click();
   let frame = await window.webview('.cm-editor');
-  const text = () =>
-    frame
-      .locator('.cm-line')
-      .allTextContents()
-      .then(lines => lines.join('\n'));
+  const text = () => editorSnapshot(frame).then(state => state.source);
   const tab = () => window.page.getByRole('tab', { name: /^saved.md/ });
   const dirty = () =>
     tab().evaluate(element => element.classList.contains('dirty'));

@@ -64,10 +64,17 @@ describe('Markdown preview syntax', () => {
     '\\**escaped**',
     '`**code**`',
     '```\n**code**\n```',
-  ])('leaves unsupported or incomplete source literal: %j', doc => {
-    const state = stateFor(doc);
-    expect(previewSyntax(state, all(state))).toEqual([]);
-  });
+  ])(
+    'does not detect strong inside escaped, incomplete or code source: %j',
+    doc => {
+      const state = stateFor(doc);
+      expect(
+        previewSyntax(state, all(state)).filter(
+          s => s.className === 'foam-preview-strong'
+        )
+      ).toEqual([]);
+    }
+  );
 
   it('retains the parser interpretation of adjacent delimiter runs', () => {
     const state = stateFor('**one****two**');
@@ -78,7 +85,9 @@ describe('Markdown preview syntax', () => {
 
   it('handles nested strong and emphasis without treating child markers as parent markers', () => {
     const state = stateFor('**a **b** c** ***both*** **last**');
-    const syntax = previewSyntax(state, all(state));
+    const syntax = previewSyntax(state, all(state)).filter(
+      s => s.className === 'foam-preview-strong'
+    );
     expect(
       syntax.map(s => state.sliceDoc(s.content.from, s.content.to))
     ).toEqual(['a **b** c', 'b', 'both', 'last']);
@@ -192,7 +201,11 @@ describe('inline decorations', () => {
     preview.update(state, all(state));
     state = state.update({ changes: { from: 2, to: 3 } }).state;
     preview.update(state, all(state));
-    expect(ranges(preview)).toEqual([]);
+    expect(ranges(preview)).toEqual([
+      { from: 2, to: 3, className: 'foam-preview-delimiter' },
+      { from: 3, to: 7, className: 'foam-preview-emphasis' },
+      { from: 7, to: 8, className: 'foam-preview-delimiter' },
+    ]);
     expect(state.doc.toString()).toBe('a *bold** z');
     state = state.update({ changes: { from: 2, insert: '*' } }).state;
     preview.update(state, all(state));
