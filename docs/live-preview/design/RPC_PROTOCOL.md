@@ -10,6 +10,8 @@ Design for protocol version 1. Keep a discriminated union per direction with run
 
 For conservative recovery, `document.changed.params` contains `{ snapshot, fromVersion, changes, origin? }`. The full snapshot supplies generation, version, text, EOL and dirty metadata alongside the delta; idle projections can recover an event gap without guessing. Save metadata is delivered through `document.status` rather than a separate `document.saved` event. The snapshot URI is a string identifying the panel-bound document; no incoming request can select another URI. Structured URI descriptors are deferred until semantic/navigation operations need them.
 
+Phase 03.4 adds optional `history: 'undo' | 'redo'` to the change event, sourced from VS Code's `TextDocumentChangeEvent.reason`. These events cannot acknowledge an in-flight panel edit. The metadata supports selection restoration when a panel recognizes its own previous edit. The result snapshot still covers missing change events, with ordinary selection mapping if history metadata is unavailable.
+
 Text fields and snapshots are limited to 4 Mi UTF-16 units, change arrays to 10,000 entries and aggregate expected/insert text to 4 Mi units. Request IDs and other identifiers are limited to 256 characters. Each panel retains at most 10,000 request outcomes; reaching the limit rejects new requests instead of evicting mutation results. Unknown request fields are rejected. The Webview pauses with retained input when a request and its associated change have not completed within 15 seconds. These are foundation limits, not measured performance budgets.
 
 ## Planned extended contract

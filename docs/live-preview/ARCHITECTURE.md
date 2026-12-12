@@ -30,7 +30,7 @@ Keep `shared/` platform independent. Webview dependencies may use the DOM. They 
 
 ## Text, semantics, and rendering
 
-The host accepts incremental edits into the authoritative document. Panels track an authoritative version and optimistic local changes. The host fans out versioned changes, including native edits, Undo/Redo, and save-time changes. VS Code owns save, dirty state, recovery, and history. See [document synchronization](design/DOCUMENT_SYNC.md).
+The host accepts incremental edits into the authoritative document. Panels track an authoritative version and optimistic local changes. The host fans out versioned changes, including native edits, Undo/Redo, and save-time changes. VS Code owns save, dirty state, recovery, and history. See [document synchronization](design/DOCUMENT_SYNC.md) and the [history ownership decision](decisions/ADR-005-native-text-history.md).
 
 Foam's Markdown parser supplies resource meaning, link and tag semantics, sections, blocks, and tasks. CodeMirror/Lezer supplies syntax ranges for editor presentation. Decorations and widgets render from the current Markdown and selection. A widget action that changes content emits an ordinary source edit. Shared fixtures exercise wikilinks, aliases, headings, tags, code, math, tasks, tables, and embeds in both parsers.
 

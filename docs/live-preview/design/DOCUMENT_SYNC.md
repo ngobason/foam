@@ -18,6 +18,8 @@ Phase 03.3 groups ordinary typing and same-direction deletion before submission.
 
 Each submitted WorkspaceEdit remains one VS Code undo step. Stable WorkspaceEdit metadata exposes no undo-stop controls for a custom text editor. The controls on TextEditor.edit require a native TextEditor instance. The bounded batching window can split a word, and consecutive gestures can still share a submitted edit when an earlier request is in flight. Host-side version checks and acknowledgement ordering still apply.
 
+Phase 03.4 removes the Phase 03.3 typing timers. An idle projection submits the first local edit immediately. Input accumulated while waiting for both host signals is sent together against the accepted version. IME preedit remains local and the final composition is sent after deferred messages are reconciled. A selection-only update does not flush text or change history. Compare [the history decision](../decisions/ADR-005-native-text-history.md) and [measured results](../PROGRESS.md).
+
 Recovery state keeps the authoritative base, visible text, submitted text awaiting observation, and last known saved source. Conflicts retain their original base through repeated reloads. A matching submitted snapshot allows later pending typing to resume. A dirty snapshot remains available even if the host reopens disk content. After a host restart, unsaved input may be resubmitted only when the bound URI matches, the generation changed, and the clean host snapshot equals the recorded saved source. Otherwise it stays visible and paused. An exact later host restoration also resolves recovery without an edit. Saved-source metadata comes from initialization and save/status outcomes, not a content event whose dirty flag may lag. This restores text through ordinary document edits; it does not reconstruct the old process's history or guarantee crash durability.
 
 ```mermaid
@@ -57,6 +59,8 @@ VS Code owns Undo/Redo. Verify focused Webview keybindings, workbench commands, 
 
 Phase 03.1 implements serialized Save/Undo/Redo requests after outstanding typing. CodeMirror has no separate history. Each submitted WorkspaceEdit is a VS Code undo step; no cross-request typing coalescing or historical selection restoration is added. Incoming changes map the current CodeMirror selection through incremental replacements. A workbench command can run before input still in transit; subsequent input must remain dirty or retained on conflict. Foam save hooks and Auto-save continue through the existing VS Code save pipeline. See Progress for the tested paths and remaining manual checks.
 
+Phase 03.4 keeps this command route. It skips an Undo/Redo that is still queued when new input arrives, so a later keystroke cannot become that command's target by moving ahead of it. Conflicts detected after an operation is already sent retain the local draft. When a native change event identifies Undo/Redo, a focused Webview can restore selections for its own matching recent edits. Other changes use CodeMirror's ordinary selection mapping. Foreign edits, version gaps and recovery invalidate the selection records.
+
 ## Acceptance cases
 
 | Scenario | Required observation |
@@ -67,3 +71,7 @@ Phase 03.1 implements serialized Save/Undo/Redo requests after outstanding typin
 | Save operation invokes Foam's wikilink hook | Both views show the resulting text and dirty state reflects any later input. |
 | CRLF, Unicode, YAML, and whitespace fixtures | Incremental edits preserve untouched source and supported EOL/encoding behavior. |
 | Auto-save, Undo/Redo, close, resolver cancellation, and reload | The saved revision and source history agree with VS Code. Retired sessions cannot mutate a reopened document. |
+
+## Phase 03.7 approval
+
+Architect and user approved ADR-005 after the Phase 03.6 review: retain CustomTextEditorProvider, CodeMirror 6, authoritative TextDocument/native text history and immediate incremental synchronization. Grouping granularity alone is accepted as a limitation; content errors, stale edits and loss of accepted or recoverable input remain defects. Semantic grouping is deferred to Phase 8 or a future stable public VS Code API review. The 120/200 ms transport batching design above is historical and remains removed. Phase 03.8 approved functional acceptance for the tested Windows scope. See Progress for final regression evidence, measured synchronization latency, recovery limits and user-reported 9/9 selection UAT.
