@@ -34,6 +34,8 @@ The host accepts incremental edits into the authoritative document. Panels track
 
 Foam's Markdown parser supplies resource meaning, link and tag semantics, sections, blocks, and tasks. CodeMirror/Lezer supplies syntax ranges for editor presentation. Decorations and widgets render from the current Markdown and selection. A widget action that changes content emits an ordinary source edit. Shared fixtures exercise wikilinks, aliases, headings, tags, code, math, tasks, tables, and embeds in both parsers.
 
+The [Phase 04.1 decoration engine](design/DECORATION_ENGINE.md) caches visible syntax independently of cursor activity and demonstrates strong emphasis with marks and delimiter replacements. Future block decorations that change vertical layout require a direct state provider; the inline viewport plugin cannot supply them.
+
 Buffer-aware Markdown reads feed the existing indexing path so all downstream Foam views use the same resource. General DataStore IO remains filesystem-backed. See [live indexing](design/LIVE_INDEXING.md).
 
 ## Resource access and packaging

@@ -10,6 +10,7 @@ Live Preview extends Foam with an interactive Markdown editor in VS Code. The pr
 | [RPC protocol](design/RPC_PROTOCOL.md) | Versioned host and Webview messages and external integration boundary |
 | [Document synchronization](design/DOCUMENT_SYNC.md) | Edit ordering, reconciliation, and source preservation |
 | [Live indexing](design/LIVE_INDEXING.md) | Buffer-aware updates to the existing Foam models |
+| [Decoration engine](design/DECORATION_ENGINE.md) | Syntax handlers, selection activity, inline layout and future block-provider boundary |
 | [Roadmap](ROADMAP.md) | Dependencies and exit criteria for all eight phases |
 | [Test plan](testing/TEST_PLAN.md) | Verification matrix and evidence to collect |
 | [Baseline validation](testing/BASELINE_VALIDATION.md) | Environment and observed upstream command outcomes |
@@ -17,3 +18,5 @@ Live Preview extends Foam with an interactive Markdown editor in VS Code. The pr
 | [Decision records](decisions/) | Alternatives, consequences, and evidence still needed |
 
 The specification defines user-visible acceptance. The architecture and ADRs record design intent. Keep measured results and runtime observations in the validation and progress records.
+
+Phase04.1 is functionally accepted for the tested Windows scope; Phase04.2 is next planned, not started. [Progress](PROGRESS.md) records final user5/5, architect approval and retained risks; the [selection investigation](design/CROSS_BOUNDARY_SELECTION.md) preserves historical gates separately from current acceptance.
