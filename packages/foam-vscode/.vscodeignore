@@ -3,6 +3,8 @@
 .vscode-test-user-data/**
 out/test/**
 out/ui-test-results/**
+out/history-spike/**
+out/vscode/features/live-editor/test/**
 .agent/**
 out/**/*.test.*
 out/**/*.spec.*

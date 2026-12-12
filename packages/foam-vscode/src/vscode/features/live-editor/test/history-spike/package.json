@@ -1,0 +1,36 @@
+{
+  "name": "foam-history-feasibility-spike",
+  "publisher": "foam-local",
+  "version": "0.0.0",
+  "engines": {
+    "vscode": "^1.110.0"
+  },
+  "main": "../../../../../../out/history-spike/extension.cjs",
+  "activationEvents": [
+    "*"
+  ],
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "foam.historySpike.text",
+        "displayName": "History Spike Text",
+        "selector": [
+          {
+            "filenamePattern": "*.md"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "foam.historySpike.document",
+        "displayName": "History Spike Document",
+        "selector": [
+          {
+            "filenamePattern": "*.md"
+          }
+        ],
+        "priority": "option"
+      }
+    ]
+  }
+}
