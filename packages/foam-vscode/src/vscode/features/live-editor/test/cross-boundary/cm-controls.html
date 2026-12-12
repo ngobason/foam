@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<meta charset="utf-8" />
+<title>Native and CodeMirror selection</title>
+<style>
+  body {
+    margin: 24px;
+    background: var(--vscode-editor-background, #222);
+    color: var(--vscode-editor-foreground, #ddd);
+    font: 14px sans-serif;
+  }
+  #mount {
+    margin-top: 24px;
+    width: 700px;
+    height: 120px;
+  }
+  #native,
+  .cm-editor {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    width: 700px;
+    height: 120px;
+    background: transparent;
+  }
+  #native,
+  .cm-editor .cm-scroller {
+    font: 16px/24px monospace;
+  }
+  #native {
+    white-space: pre-wrap;
+  }
+  .cm-editor .cm-content,
+  .cm-editor .cm-line {
+    padding: 0;
+  }
+  .cm-editor .cm-scroller {
+    overflow: auto;
+  }
+  .cm-editor.cm-focused {
+    outline: none;
+  }
+  .cm-editor.cm-focused .cm-selectionBackground {
+    background: var(--vscode-editor-selectionBackground, #345);
+  }
+  .cm-editor .cm-selectionBackground {
+    background: var(--vscode-editor-inactiveSelectionBackground, #345);
+  }
+  .cm-editor .cm-cursor {
+    border-left-color: var(--vscode-editorCursor-foreground, white);
+  }
+  .foam-preview-strong {
+    font-weight: 700;
+  }
+  .cm-editor .foam-preview-delimiter,
+  .cm-editor .foam-preview-delimiter * {
+    color: var(--vscode-textLink-foreground, #4daafc);
+  }
+  #status {
+    white-space: pre-wrap;
+    user-select: none;
+  }
+</style>
+<label
+  >Mode
+  <select id="mode">
+    <option value="native">Native contenteditable</option>
+    <option value="cm">CodeMirror / drawSelection ON</option>
+    <option value="cm-no-draw">CodeMirror / drawSelection OFF</option>
+    <option value="delegate">Native drag / drawSelection ON</option>
+    <option value="delegate-no-draw">Native drag / drawSelection OFF</option>
+  </select></label
+>
+<label><input id="preview" type="checkbox" />Live Preview</label>
+<label
+  ><input id="stable" type="checkbox" />Hold preview DOM during native gesture
+  (experiment)</label
+>
+<label><input id="wrapped" type="checkbox" />Wrapped fixture</label>
+<label
+  ><input id="cancel" type="checkbox" />Cancel mousedown (negative
+  control)</label
+>
+<button id="reset">Reset trace</button><button id="export">Export trace</button>
+<div id="mount"></div>
+<pre id="status"></pre>
+<!-- CODEMIRROR -->

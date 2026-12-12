@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<meta charset="utf-8" />
+<title>Cross-boundary selection control</title>
+<style>
+  body {
+    margin: 24px;
+    color: #ddd;
+    background: #222;
+    font: 14px sans-serif;
+  }
+  #surface {
+    display: block;
+    margin: 24px 0;
+    padding: 0;
+    border: 0;
+    width: 700px;
+    height: 120px;
+    white-space: pre;
+    font: 16px/24px monospace;
+    color: inherit;
+    background: #333;
+    user-select: text;
+  }
+  #status {
+    white-space: pre-wrap;
+    user-select: none;
+  }
+</style>
+<label
+  >Surface
+  <select id="kind">
+    <option>plain</option>
+    <option>textarea</option>
+    <option>contenteditable</option>
+  </select></label
+>
+<label><input id="cancel" type="checkbox" />Cancel mousedown default</label>
+<label><input id="capture" type="checkbox" />Explicit pointer capture</label>
+<button id="reset">Reset trace</button><button id="export">Export trace</button>
+<div id="mount"></div>
+<pre id="status"></pre>
+<script>
+  const source =
+    'first **bold** river\nsecond bridge\nthird bank\nfourth shore';
+  const events = [];
+  let surface;
+  const api =
+    typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
+  const offset = (node, at) => {
+    if (!node || !surface.contains(node)) return null;
+    const range = document.createRange();
+    range.selectNodeContents(surface);
+    range.setEnd(node, at);
+    return range.toString().length;
+  };
+  const snapshot = () => {
+    const sel = getSelection();
+    return {
+      kind: kind.value,
+      cancel: cancel.checked,
+      capture: capture.checked,
+      source: surface.value ?? surface.textContent,
+      anchor:
+        surface.tagName === 'TEXTAREA'
+          ? surface.selectionStart
+          : offset(sel.anchorNode, sel.anchorOffset),
+      head:
+        surface.tagName === 'TEXTAREA'
+          ? surface.selectionEnd
+          : offset(sel.focusNode, sel.focusOffset),
+      direction: surface.selectionDirection,
+      selected:
+        surface.tagName === 'TEXTAREA'
+          ? surface.value.slice(surface.selectionStart, surface.selectionEnd)
+          : sel.toString(),
+      captured: surface.hasPointerCapture(1),
+    };
+  };
+  const render = () => {
+    getSelection().removeAllRanges();
+    surface = document.createElement(
+      kind.value === 'textarea' ? 'textarea' : 'pre'
+    );
+    surface.id = 'surface';
+    if (kind.value === 'contenteditable') surface.contentEditable = 'true';
+    surface.textContent = source;
+    mount.replaceChildren(surface);
+    events.length = 0;
+  };
+  kind.onchange = render;
+  reset.onclick = () => {
+    events.length = 0;
+  };
+  document.addEventListener('pointerdown', e => {
+    if (e.target === surface && capture.checked)
+      surface.setPointerCapture(e.pointerId);
+  });
+  document.addEventListener('mousedown', e => {
+    if (e.target === surface && cancel.checked) e.preventDefault();
+  });
+  for (const type of [
+    'pointerdown',
+    'pointermove',
+    'mousemove',
+    'mousedown',
+    'pointerup',
+    'mouseup',
+    'pointercancel',
+    'gotpointercapture',
+    'lostpointercapture',
+    'selectionchange',
+    'select',
+  ]) {
+    document.addEventListener(type, e => {
+      if (events.length >= 4000) return;
+      events.push({
+        type,
+        at: performance.now(),
+        x: e.clientX,
+        y: e.clientY,
+        buttons: e.buttons,
+        pointerId: e.pointerId,
+        trusted: e.isTrusted,
+        prevented: e.defaultPrevented,
+        target: e.target.id,
+        ...snapshot(),
+      });
+    });
+  }
+  window.probe = {
+    events,
+    snapshot,
+    configure: (value, prevent = false, explicit = false) => {
+      kind.value = value;
+      cancel.checked = prevent;
+      capture.checked = explicit;
+      render();
+    },
+  };
+  document.querySelector('#export').onclick = () => {
+    const result = JSON.stringify(
+      { ua: navigator.userAgent, snapshot: snapshot(), events },
+      null,
+      2
+    );
+    if (api) api.postMessage({ trace: result });
+    else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(
+        new Blob([result], { type: 'application/json' })
+      );
+      a.download = 'selection-trace.json';
+      a.click();
+    }
+  };
+  render();
+  setInterval(() => {
+    document.querySelector('#status').textContent = JSON.stringify(
+      { ...snapshot(), events: events.length, last: events.at(-1)?.type },
+      null,
+      2
+    );
+  }, 100);
+</script>
