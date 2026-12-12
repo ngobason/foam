@@ -93,6 +93,27 @@ test.each([
   await window.openFile('selection.md');
   const { page } = window;
   const frame = await window.webview('.cm-editor');
+  const dragEvents = await frame.evaluateHandle(() => {
+    const events: unknown[] = [];
+    for (const type of ['mousedown', 'mousemove', 'mouseup', 'selectionchange'])
+      document.addEventListener(
+        type,
+        event => {
+          const e = event as MouseEvent;
+          queueMicrotask(() =>
+            events.push({
+              type,
+              detail: e.detail,
+              buttons: e.buttons,
+              prevented: e.defaultPrevented,
+              selected: getSelection()?.toString(),
+            })
+          );
+        },
+        true
+      );
+    return events;
+  });
   const hostChanges = await frame.evaluateHandle(() => {
     const changes: unknown[] = [];
     addEventListener('message', event => {
@@ -142,7 +163,15 @@ test.each([
   // workbench takes a screenshot.
   await frame.locator('.cm-content').focus();
   await drag(first, last);
-  await expect.poll(selected).toBe('lpha');
+  try {
+    await expect.poll(selected).toBe('lpha');
+  } finally {
+    if ((await selected()) !== 'lpha')
+      console.log(
+        'SELECTION_FAILURE_EVENTS',
+        JSON.stringify(await dragEvents.jsonValue())
+      );
+  }
 
   const outsideStart = await point(frame, 0, 9);
   const outsideEnd = await point(frame, 0, 13);

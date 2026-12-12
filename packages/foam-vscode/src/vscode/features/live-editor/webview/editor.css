@@ -44,6 +44,14 @@ body {
 .cm-line {
   padding: 0 16px;
 }
+.foam-preview-strong {
+  font-weight: bold;
+}
+/* Scope to revealed source, including nested syntax-highlighter spans. */
+.cm-editor .foam-preview-delimiter,
+.cm-editor .foam-preview-delimiter * {
+  color: var(--vscode-editor-foreground);
+}
 .cm-editor.cm-focused {
   outline: none;
 }
@@ -51,6 +59,9 @@ body {
   color: var(--vscode-editorLineNumber-foreground);
   background: var(--vscode-editor-background);
   border: none;
+}
+.cm-editor.foam-native-drag .cm-gutters {
+  pointer-events: none;
 }
 .cm-editor .cm-activeLine,
 .cm-editor .cm-activeLineGutter {

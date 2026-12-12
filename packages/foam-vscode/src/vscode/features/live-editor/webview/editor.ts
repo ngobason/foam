@@ -17,6 +17,8 @@ import {
   syntaxHighlighting,
 } from '@codemirror/language';
 import { markdown } from '@codemirror/lang-markdown';
+import { livePreview } from './preview';
+import { nativeDrag } from './native-drag';
 import { isHostMessage, isSnapshot } from '../shared/protocol';
 import type { HostMessage } from '../shared/protocol';
 import { Projection } from '../shared/projection';
@@ -132,6 +134,8 @@ const receive = (message: HostMessage) => {
         doc: projection.text,
         extensions: [
           markdown(),
+          nativeDrag,
+          livePreview,
           syntaxHighlighting(defaultHighlightStyle),
           bracketMatching(),
           lineNumbers(),

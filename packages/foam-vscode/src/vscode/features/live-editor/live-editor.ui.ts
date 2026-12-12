@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { openVSCode } from '../../../test/ui/vscode-window';
+import { editorSnapshot } from './test/ui-editor';
 
 test('opens without source edits, saves typing and receives native editor changes', async () => {
   const original = '---\ntitle: Việt 😀\n---\n# Note\n\n  source **bold**  \n';
@@ -20,11 +21,7 @@ test('opens without source edits, saves typing and receives native editor change
   await reopen('Foam Live Preview');
   let frame = await window.webview('.cm-editor');
   const content = frame.locator('.cm-content');
-  const text = () =>
-    frame
-      .locator('.cm-line')
-      .allTextContents()
-      .then(lines => lines.join('\n'));
+  const text = () => editorSnapshot(frame).then(state => state.source);
   await expect.poll(text).toBe(original);
   // Opening the projection must leave VS Code's document clean.
   expect(
@@ -183,24 +180,24 @@ test('preserves clean source on close and follows workbench rename and delete', 
   expect(existsSync(path('lifecycle.md'))).toBe(false);
 
   await window.page.keyboard.insertText(' discard');
-  await window.page.keyboard.press('ControlOrMeta+W');
+  // This checks closing host-accepted dirty text. Delivery before the host
+  // receives an edit has its separately accepted durability limitation.
+  await expect.poll(dirty).toBe(true);
+  await expect
+    .poll(() => editorSnapshot(frame).then(state => state.source))
+    .toBe((original + 'Tiếng Việt discard').replace(/\r\n/g, '\n'));
+  await window.runCommand('View: Close Editor');
   const discard = window.page.getByRole('button', { name: /Don.t Save/ });
-  try {
-    await discard.waitFor({ timeout: 1500 });
-  } catch {
-    // The shortcut can be swallowed by the embedded test window. The edit
-    // must still be visible and dirty if the workbench did not open a prompt.
-    await expect.poll(dirty).toBe(true);
-    await expect.poll(() => lastLine.textContent()).toBe('Tiếng Việt discard');
-    await window.runCommand('View: Close Editor');
-  }
   await discard.click({ timeout: 5000 });
   await expect.poll(() => tab.count()).toBe(0);
   expect(readFileSync(path('renamed.md'), 'utf8')).toBe(
     original + 'Tiếng Việt'
   );
   await window.openFile('renamed.md');
-  await window.webview('.cm-editor');
+  const reopened = await window.webview('.cm-editor');
+  await expect
+    .poll(() => editorSnapshot(reopened).then(state => state.source))
+    .toBe((original + 'Tiếng Việt').replace(/\r\n/g, '\n'));
   await window.page.getByRole('treeitem', { name: /^renamed.md/ }).click();
   await window.page.keyboard.press('Delete');
   await expect.poll(() => existsSync(path('renamed.md'))).toBe(false);

@@ -8,6 +8,7 @@ out/vscode/features/live-editor/test/**
 .agent/**
 out/**/*.test.*
 out/**/*.spec.*
+out/**/*.ui.*
 test-data/**
 src/**
 jest.config.js
