@@ -2,6 +2,9 @@ import { Annotation, EditorState, Transaction } from '@codemirror/state';
 import {
   Decoration,
   EditorView,
+  ViewPlugin,
+  type DecorationSet,
+  type ViewUpdate,
   drawSelection,
   highlightActiveLine,
   keymap,
@@ -18,27 +21,33 @@ import { isHostMessage, isSnapshot } from '../shared/protocol';
 import type { HostMessage } from '../shared/protocol';
 import { Projection } from '../shared/projection';
 import type { Recovery } from '../shared/projection';
+import {
+  NativeHistorySelections,
+  type EditSelection,
+} from './selection-history';
 import './editor.css';
 
 const selectedText = Decoration.mark({ class: 'foam-selected-text' });
-const selectionForeground = EditorView.decorations.compute(
-  ['doc', 'selection'],
-  state =>
-    Decoration.set(
-      state.selection.ranges.flatMap(range =>
-        range.empty ? [] : [selectedText.range(range.from, range.to)]
-      )
-    )
-);
+const inactiveSelectionForeground = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet = Decoration.none;
 
-function typingKind(transaction: Transaction) {
-  const { startState, newDoc } = transaction;
-  if (!startState.selection.main.empty || startState.doc.lines !== newDoc.lines)
-    return;
-  const event = transaction.annotation(Transaction.userEvent);
-  if (event === 'input.type') return 'insert';
-  if (event === 'delete.backward' || event === 'delete.forward') return event;
-}
+    update(update: ViewUpdate): void {
+      if (!update.focusChanged && !update.selectionSet && !update.docChanged)
+        return;
+      // The focused native selection paints the foreground without changing
+      // the syntax DOM. When focus leaves, CodeMirror draws its own selection.
+      this.decorations = update.view.hasFocus
+        ? Decoration.none
+        : Decoration.set(
+            update.state.selection.ranges.flatMap(range =>
+              range.empty ? [] : [selectedText.range(range.from, range.to)]
+            )
+          );
+    }
+  },
+  { decorations: plugin => plugin.decorations }
+);
 
 declare function acquireVsCodeApi(): {
   postMessage(message: unknown): void;
@@ -54,6 +63,9 @@ let timeout: ReturnType<typeof setTimeout> | undefined;
 let compositionEnd: ReturnType<typeof setTimeout> | undefined;
 let composing = false;
 const deferred: HostMessage[] = [];
+const historySelections = new NativeHistorySelections();
+const submittedSelections = new Map<string, EditSelection>();
+let pendingSelection: EditSelection | undefined;
 const watchHost = () => {
   clearTimeout(timeout);
   if (!composing)
@@ -67,6 +79,10 @@ const watchHost = () => {
 };
 const projection = new Projection(
   message => {
+    if (message.method === 'document.edit' && pendingSelection) {
+      submittedSelections.set(message.requestId, pendingSelection);
+      pendingSelection = undefined;
+    }
     watchHost();
     vscode.postMessage(message);
   },
@@ -95,8 +111,10 @@ const recovery: Recovery | undefined =
       }
     : undefined;
 const report = () => {
-  status.textContent = projection.conflict || projection.notice;
-  status.hidden = !status.textContent;
+  const text = projection.conflict || projection.notice;
+  const hidden = !text;
+  if (status.textContent !== text) status.textContent = text;
+  if (status.hidden !== hidden) status.hidden = hidden;
 };
 
 const receive = (message: HostMessage) => {
@@ -118,7 +136,7 @@ const receive = (message: HostMessage) => {
           bracketMatching(),
           lineNumbers(),
           drawSelection(),
-          selectionForeground,
+          inactiveSelectionForeground,
           highlightActiveLine(),
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({
@@ -126,14 +144,6 @@ const receive = (message: HostMessage) => {
           }),
           // No CodeMirror history: VS Code remains the history owner.
           EditorView.domEventObservers({
-            blur: () => projection.finishTyping(),
-            keydown: event => {
-              if (
-                (event.ctrlKey || event.metaKey) &&
-                event.key.toLowerCase() === 'w'
-              )
-                projection.finishTyping();
-            },
             compositionstart: () => {
               clearTimeout(compositionEnd);
               clearTimeout(timeout);
@@ -193,14 +203,19 @@ const receive = (message: HostMessage) => {
             indentWithTab,
           ]),
           EditorView.updateListener.of(update => {
+            if (!update.docChanged) return;
             for (const transaction of update.transactions) {
-              if (transaction.annotation(remote)) continue;
-              if (transaction.docChanged)
-                projection.local(
-                  transaction.newDoc.toString(),
-                  typingKind(transaction)
-                );
-              else if (transaction.selection) projection.finishTyping();
+              if (!transaction.docChanged || transaction.annotation(remote))
+                continue;
+              const text = transaction.newDoc.toString();
+              if (text === projection.text) continue;
+              pendingSelection = {
+                before:
+                  pendingSelection?.before ?? transaction.startState.selection,
+                after: transaction.newSelection,
+              };
+              projection.local(text);
+              if (!projection.hasPendingInput) pendingSelection = undefined;
             }
             report();
           }),
@@ -211,13 +226,45 @@ const receive = (message: HostMessage) => {
     report();
     return;
   }
+  const before = projection.snapshot;
   const changes = projection.receive(message);
+  if (!projection.hasPendingInput) pendingSelection = undefined;
+  let restoredSelection;
+  if (projection.conflict) {
+    historySelections.clear();
+    submittedSelections.clear();
+    pendingSelection = undefined;
+  } else if (before && projection.snapshot?.version !== before.version) {
+    if (
+      message.kind === 'event' &&
+      message.method === 'document.changed' &&
+      message.params.snapshot === projection.snapshot &&
+      message.params.fromVersion === before.version
+    ) {
+      const { origin, history, changes } = message.params;
+      if (origin?.sessionId === projection.sessionId) {
+        const selection = submittedSelections.get(origin.requestId);
+        submittedSelections.delete(origin.requestId);
+        if (selection && changes.length === 1)
+          historySelections.record(changes[0], selection);
+        else historySelections.clear();
+      } else {
+        restoredSelection = historySelections.changed(changes, history);
+      }
+    } else {
+      historySelections.clear();
+    }
+  }
   if (!projection.waitingForHost) clearTimeout(timeout);
-  if (changes.length && view)
+  if (changes.length && view) {
+    const selection = view.hasFocus ? restoredSelection : undefined;
     view.dispatch({
       changes: changes.map(c => ({ from: c.from, to: c.to, insert: c.insert })),
-      annotations: remote.of(true),
+      selection,
+      scrollIntoView: Boolean(selection),
+      annotations: [remote.of(true), Transaction.addToHistory.of(false)],
     });
+  }
   report();
 };
 const onMessage = (event: MessageEvent<unknown>) => {
@@ -229,7 +276,6 @@ window.addEventListener('message', onMessage);
 window.addEventListener(
   'pagehide',
   () => {
-    projection.finishTyping();
     clearTimeout(timeout);
     clearTimeout(compositionEnd);
     window.removeEventListener('message', onMessage);

@@ -24,15 +24,16 @@ describe('Live Preview optimistic projection', () => {
       origin: own ? { sessionId: 's', requestId: '1' } : undefined,
     },
   });
-  const ack = (id = '1'): HostMessage => ({
-    protocol: 1,
-    kind: 'response',
-    sessionId: 's',
-    requestId: id,
-    method: 'document.edit',
-    ok: true,
-    result: { generation: 'g', baseVersion: 1, version: 2, applied: true },
-  });
+  const ack = (id = '1') =>
+    ({
+      protocol: 1,
+      kind: 'response',
+      sessionId: 's',
+      requestId: id,
+      method: 'document.edit',
+      ok: true,
+      result: { generation: 'g', baseVersion: 1, version: 2, applied: true },
+    } satisfies HostMessage);
   function setup() {
     const sent: Request[] = [];
     let recovery: Recovery | undefined;
@@ -45,101 +46,52 @@ describe('Live Preview optimistic projection', () => {
     projection.initialize(base, 's');
     return { projection, sent, recovery: () => recovery };
   }
-  it('checkpoints every keystroke and submits a rapid burst at the time cap', () => {
-    vi.useFakeTimers();
-    try {
-      const s = setup();
-      s.projection.local('abcw', 'insert');
-      vi.advanceTimersByTime(70);
-      s.projection.local('abcwo', 'insert');
-      vi.advanceTimersByTime(70);
-      s.projection.local('abcword', 'insert');
-      expect(s.recovery()?.text).toBe('abcword');
-      vi.advanceTimersByTime(59);
-      expect(s.sent).toEqual([]);
-      vi.advanceTimersByTime(1);
-      expect(s.sent).toHaveLength(1);
-      expect(s.sent[0]).toMatchObject({
-        params: { changes: difference('abc', 'abcword') },
-      });
-    } finally {
-      vi.useRealTimers();
-    }
+  it('posts the first keystroke immediately and waits for both host signals before posting later input', () => {
+    const s = setup();
+    s.projection.local('abcw');
+    expect(s.sent).toHaveLength(1);
+    s.projection.local('abcwo');
+    s.projection.local('abcword');
+    s.projection.receive(ack());
+    expect(s.sent).toHaveLength(1);
+    s.projection.receive(event('abcw', true));
+    expect(s.sent[1]).toMatchObject({
+      method: 'document.edit',
+      params: { baseVersion: 2, changes: difference('abcw', 'abcword') },
+    });
+    expect(s.recovery()?.text).toBe('abcword');
   });
-  it('flushes on idle and separates deletion, cursor motion and paste before Save', () => {
-    vi.useFakeTimers();
-    try {
-      const s = setup();
-      s.projection.local('abcd', 'insert');
-      vi.advanceTimersByTime(120);
-      s.projection.receive(event('abcd', true));
-      s.projection.receive(ack());
-      s.projection.local('abc', 'delete.backward');
-      s.projection.finishTyping();
-      expect(s.sent[1]).toMatchObject({
-        method: 'document.edit',
-        params: {
-          baseVersion: 2,
-          changes: difference('abcd', 'abc'),
-        },
-      });
-      const next = event('abc', true, 3);
-      if (next.kind !== 'event' || next.method !== 'document.changed')
-        throw new Error('Expected change');
-      s.projection.receive({
-        ...next,
-        params: { ...next.params, origin: { sessionId: 's', requestId: '2' } },
-      });
-      s.projection.receive({
-        protocol: 1,
-        kind: 'response',
-        sessionId: 's',
-        requestId: '2',
-        method: 'document.edit',
-        ok: true,
-        result: { generation: 'g', baseVersion: 2, version: 3, applied: true },
-      });
-      s.projection.local('abc pasted');
-      expect(s.sent[2]).toMatchObject({
-        method: 'document.edit',
-        params: {
-          baseVersion: 3,
-          changes: difference('abc', 'abc pasted'),
-        },
-      });
-      s.projection.save();
-      expect(s.sent).toHaveLength(3);
-    } finally {
-      vi.useRealTimers();
-    }
+  it('drops an unsubmitted Undo when new input arrives after the shortcut', () => {
+    const s = setup();
+    s.projection.local('abcX');
+    s.projection.history('undo');
+    s.projection.local('abcXY');
+    s.projection.receive(event('abcX', true));
+    s.projection.receive(ack());
+    expect(s.sent[1]).toMatchObject({ method: 'document.edit' });
+    const own = event('abcXY', true, 3);
+    if (own.kind !== 'event' || own.method !== 'document.changed')
+      throw new Error('Expected change');
+    s.projection.receive({
+      ...own,
+      params: { ...own.params, origin: { sessionId: 's', requestId: '2' } },
+    });
+    s.projection.receive({
+      ...ack('2'),
+      ok: true,
+      result: { generation: 'g', baseVersion: 2, version: 3, applied: true },
+    });
+    expect(s.sent).toHaveLength(2);
+    expect(s.projection.notice).toContain('Undo/Redo');
+    expect(s.projection.text).toBe('abcXY');
   });
-  it('flushes a typing burst before immediate Undo and preserves it on a concurrent host edit', () => {
-    vi.useFakeTimers();
-    try {
-      const s = setup();
-      s.projection.local('typed', 'insert');
-      expect(s.sent).toEqual([]);
-      s.projection.history('undo');
-      expect(s.sent[0]).toMatchObject({ method: 'document.edit' });
-      s.projection.receive(event('typed', true));
-      s.projection.receive(ack());
-      expect(s.sent[1]).toMatchObject({
-        method: 'document.undo',
-        params: { afterVersion: 2 },
-      });
-
-      const racing = setup();
-      racing.projection.local('local', 'insert');
-      racing.projection.receive(event('native', false));
-      vi.advanceTimersByTime(200);
-      expect(racing.sent).toEqual([]);
-      expect(racing.recovery()).toMatchObject({
-        text: 'local',
-        conflicted: true,
-      });
-    } finally {
-      vi.useRealTimers();
-    }
+  it('retains new input when an already submitted Undo changes the document', () => {
+    const s = setup();
+    s.projection.history('undo');
+    s.projection.local('abc local');
+    s.projection.receive(event('ab', false));
+    expect(s.sent.map(request => request.method)).toEqual(['document.undo']);
+    expect(s.recovery()).toMatchObject({ text: 'abc local', conflicted: true });
   });
   it.each(['event-first', 'response-first'])(
     'retires an own echo once and preserves queued typing (%s)',

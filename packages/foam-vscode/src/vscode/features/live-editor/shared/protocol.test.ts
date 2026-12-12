@@ -85,6 +85,35 @@ describe('Live Preview protocol validation', () => {
       })
     ).toBe(false);
   });
+  it('accepts native history reasons and rejects unknown values', () => {
+    const event = {
+      protocol: 1,
+      kind: 'event',
+      sessionId: 's',
+      method: 'document.changed',
+      params: {
+        fromVersion: 1,
+        snapshot: {
+          uri: 'test:/a.md',
+          generation: 'g',
+          version: 2,
+          text: 'a',
+          eol: 'LF',
+          dirty: true,
+        },
+        changes: [],
+      },
+    };
+    expect(
+      isHostMessage({ ...event, params: { ...event.params, history: 'undo' } })
+    ).toBe(true);
+    expect(
+      isHostMessage({ ...event, params: { ...event.params, history: 'redo' } })
+    ).toBe(true);
+    expect(
+      isHostMessage({ ...event, params: { ...event.params, history: 'edit' } })
+    ).toBe(false);
+  });
   it('rejects unknown fields instead of retaining arbitrary objects in deduplication', () => {
     const cycle: Record<string, unknown> = {};
     cycle.self = cycle;

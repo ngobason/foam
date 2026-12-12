@@ -1,10 +1,6 @@
 import { applyChanges, difference } from './text';
 import type { Change, HostMessage, Request, Snapshot } from './protocol';
 
-const TYPING_IDLE_MS = 120;
-const TYPING_MAX_MS = 200;
-export type Typing = 'insert' | 'delete.backward' | 'delete.forward';
-
 export type Recovery = {
   base: Snapshot;
   text: string;
@@ -19,11 +15,6 @@ export class Projection {
   conflict = '';
   notice = '';
   private composing = false;
-  private typing?: {
-    kind: Typing;
-    started: number;
-    timer: ReturnType<typeof setTimeout>;
-  };
   private sequence = 0;
   private flight?: {
     id: string;
@@ -42,7 +33,6 @@ export class Projection {
   ) {}
 
   initialize(snapshot: Snapshot, sessionId: string, recovery?: Recovery): void {
-    this.clearTyping();
     this.snapshot = snapshot;
     this.sessionId = sessionId;
     const unsaved =
@@ -90,38 +80,24 @@ export class Projection {
     this.flush();
   }
 
-  local(text: string, kind?: Typing): void {
-    if (this.typing && this.typing.kind !== kind) this.finishTyping();
+  local(text: string): void {
+    if (text === this.text) return;
+    this.discardQueuedHistory('new input arrived');
     this.text = text;
     this.remember();
-    if (kind && !this.composing && !this.conflict) {
-      const now = Date.now();
-      const started = this.typing?.started ?? now;
-      this.clearTyping();
-      this.typing = {
-        kind,
-        started,
-        timer: setTimeout(
-          () => this.finishTyping(),
-          Math.max(0, Math.min(TYPING_IDLE_MS, TYPING_MAX_MS - (now - started)))
-        ),
-      };
+    this.flush();
+  }
+
+  private discardQueuedHistory(reason: string): void {
+    if (this.operations.some(operation => operation !== 'save')) {
+      this.operations = this.operations.filter(
+        operation => operation === 'save'
+      );
+      this.notice = `Undo/Redo was skipped because ${reason}. Try again.`;
     }
-    this.flush();
-  }
-
-  finishTyping(): void {
-    this.clearTyping();
-    this.flush();
-  }
-
-  private clearTyping(): void {
-    clearTimeout(this.typing?.timer);
-    this.typing = undefined;
   }
 
   setComposing(composing: boolean): void {
-    if (composing) this.finishTyping();
     this.composing = composing;
     this.flush();
   }
@@ -131,13 +107,15 @@ export class Projection {
   }
   save(): void {
     if (this.conflict) return;
+    this.notice = '';
     this.operations.push('save');
-    this.finishTyping();
+    this.flush();
   }
   history(direction: 'undo' | 'redo'): void {
     if (this.conflict) return;
+    this.notice = '';
     this.operations.push(direction);
-    this.finishTyping();
+    this.flush();
   }
   disconnect(message: string): void {
     this.fail(message, false);
@@ -201,6 +179,8 @@ export class Projection {
       let updates: Change[] = [];
       if (own && this.flight) this.flight.observedVersion = snapshot.version;
       else {
+        if (this.flight)
+          this.discardQueuedHistory('the document changed elsewhere');
         // Snapshot fallback also covers EOL-only transitions and event gaps.
         try {
           updates =
@@ -301,7 +281,6 @@ export class Projection {
       this.flight = undefined;
   }
   private fail(message: string, conflicted = true): void {
-    this.clearTyping();
     if (conflicted) this.recoveryBase ??= this.snapshot;
     this.operations = [];
     this.conflict = `${message} Live Preview paused. Your text is retained here; copy it before reopening with the native editor.`;
@@ -328,12 +307,10 @@ export class Projection {
       this.conflict ||
       this.flight ||
       this.operation ||
-      this.typing ||
       this.composing
     )
       return;
     if (this.text === this.snapshot.text && !this.operations.length) return;
-    this.notice = '';
     const requestId = String(++this.sequence);
     const envelope = {
       protocol: 1 as const,

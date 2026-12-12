@@ -75,9 +75,15 @@ export class LiveEditorProvider
     private readonly foamReady: Promise<unknown>
   ) {
     this.subscriptions = [
-      vscode.workspace.onDidChangeTextDocument(event =>
-        this.sessions.get(event.document)?.changed()
-      ),
+      vscode.workspace.onDidChangeTextDocument(event => {
+        const history =
+          event.reason === vscode.TextDocumentChangeReason.Undo
+            ? 'undo'
+            : event.reason === vscode.TextDocumentChangeReason.Redo
+            ? 'redo'
+            : undefined;
+        this.sessions.get(event.document)?.changed(history);
+      }),
       vscode.workspace.onDidSaveTextDocument(document =>
         this.sessions.get(document)?.changed()
       ),

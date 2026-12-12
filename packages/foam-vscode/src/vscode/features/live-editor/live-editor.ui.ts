@@ -51,6 +51,24 @@ test('opens without source edits, saves typing and receives native editor change
   await expect.poll(text).toBe(original);
   await window.runCommand('Redo');
   await expect.poll(text).toBe(original + 'Live 😀');
+  const editMenu = window.page.getByRole('menuitem', {
+    name: 'Edit',
+    exact: true,
+  });
+  const chooseHistory = async (name: RegExp) => {
+    await content.click();
+    await editMenu.click();
+    const item = window.page.getByRole('menuitem', { name });
+    await item.hover();
+    // The workbench briefly suppresses mouse activation after opening a menu.
+    await new Promise(resolve => setTimeout(resolve, 150));
+    await item.click();
+    await item.waitFor({ state: 'hidden' });
+  };
+  await chooseHistory(/^Undo/);
+  await expect.poll(text).toBe(original);
+  await chooseHistory(/^Redo/);
+  await expect.poll(text).toBe(original + 'Live 😀');
   await content.click();
   await window.page.keyboard.press('ControlOrMeta+S');
   await expect.poll(text).toBe(original + 'Live 😀');
@@ -153,6 +171,11 @@ test('preserves clean source on close and follows workbench rename and delete', 
   expect(await dirty()).toBe(false);
   await content.dispatchEvent('compositionend');
   await expect.poll(dirty).toBe(true);
+  await window.page.keyboard.press('ControlOrMeta+Z');
+  const lastLine = frame.locator('.cm-line').last();
+  await expect.poll(() => lastLine.textContent()).toBe('');
+  await window.page.keyboard.press('ControlOrMeta+Shift+Z');
+  await expect.poll(() => lastLine.textContent()).toBe('Tiếng Việt');
   await window.page.keyboard.press('ControlOrMeta+S');
   await expect
     .poll(() => readFileSync(path('renamed.md'), 'utf8'))
@@ -160,11 +183,18 @@ test('preserves clean source on close and follows workbench rename and delete', 
   expect(existsSync(path('lifecycle.md'))).toBe(false);
 
   await window.page.keyboard.insertText(' discard');
-  await expect.poll(dirty).toBe(true);
-  await window.runCommand('View: Close Editor');
-  await window.page
-    .getByRole('button', { name: /Don.t Save/ })
-    .click({ timeout: 5000 });
+  await window.page.keyboard.press('ControlOrMeta+W');
+  const discard = window.page.getByRole('button', { name: /Don.t Save/ });
+  try {
+    await discard.waitFor({ timeout: 1500 });
+  } catch {
+    // The shortcut can be swallowed by the embedded test window. The edit
+    // must still be visible and dirty if the workbench did not open a prompt.
+    await expect.poll(dirty).toBe(true);
+    await expect.poll(() => lastLine.textContent()).toBe('Tiếng Việt discard');
+    await window.runCommand('View: Close Editor');
+  }
+  await discard.click({ timeout: 5000 });
   await expect.poll(() => tab.count()).toBe(0);
   expect(readFileSync(path('renamed.md'), 'utf8')).toBe(
     original + 'Tiếng Việt'
@@ -177,7 +207,7 @@ test('preserves clean source on close and follows workbench rename and delete', 
   await expect.poll(() => tab.count()).toBe(0);
 });
 
-test('groups rapid typing in native history and renders themed selections', async () => {
+test('uses native history for rapid and paused input and renders themed selections', async () => {
   const window = await openVSCode({
     files: { 'typing.md': '# **Note**\n' },
     settings: {
@@ -193,11 +223,21 @@ test('groups rapid typing in native history and renders themed selections', asyn
   await content.click();
   await keys.press('ControlOrMeta+End');
   await keys.type('word', { delay: 12 });
-  await keys.press('ControlOrMeta+Z');
+  let undos = 0;
+  while ((await line.textContent()) && undos < 4) {
+    const previous = await line.textContent();
+    await keys.press('ControlOrMeta+Z');
+    await expect.poll(() => line.textContent()).not.toBe(previous);
+    undos++;
+  }
   await expect.poll(async () => (await line.textContent())?.trim()).toBe('');
-  await keys.press('ControlOrMeta+Shift+Z');
+  for (let i = 0; i < undos; i++) {
+    const previous = await line.textContent();
+    await keys.press('ControlOrMeta+Shift+Z');
+    await expect.poll(() => line.textContent()).not.toBe(previous);
+  }
   await expect.poll(() => line.textContent()).toBe('word');
-  await keys.press('ControlOrMeta+End');
+  await new Promise(resolve => setTimeout(resolve, 550));
   await keys.type('s');
   await keys.press('ControlOrMeta+Z');
   await expect.poll(() => line.textContent()).toBe('word');
@@ -206,11 +246,21 @@ test('groups rapid typing in native history and renders themed selections', asyn
   await keys.press('Backspace');
   await keys.press('Backspace');
   await expect.poll(() => line.textContent()).toBe('wo');
+  await keys.press('ControlOrMeta+Z');
+  await expect.poll(() => line.textContent()).not.toBe('wo');
+  if ((await line.textContent()) === 'wor') {
+    await keys.press('ControlOrMeta+Z');
+  }
+  await expect.poll(() => line.textContent()).toBe('word');
   await keys.press('Home');
-  await keys.type('X');
+  await keys.press('Delete');
+  await keys.press('Delete');
+  await expect.poll(() => line.textContent()).toBe('rd');
   await keys.press('ControlOrMeta+Z');
-  await expect.poll(() => line.textContent()).toBe('wo');
-  await keys.press('ControlOrMeta+Z');
+  await expect.poll(() => line.textContent()).not.toBe('rd');
+  if ((await line.textContent()) === 'ord') {
+    await keys.press('ControlOrMeta+Z');
+  }
   await expect.poll(() => line.textContent()).toBe('word');
 
   for (const [theme, themeClass] of [
@@ -242,10 +292,15 @@ test('groups rapid typing in native history and renders themed selections', asyn
             probe.remove();
             return result;
           };
-          const text = editor.querySelector('.foam-selected-text');
+          const text = editor.querySelector(
+            focused
+              ? '.cm-line span'
+              : '.foam-selected-text span, .foam-selected-text'
+          )!;
           const background = getComputedStyle(marker).backgroundColor;
           const foreground = getComputedStyle(
-            text!.querySelector('*') ?? text!
+            text,
+            focused ? '::selection' : undefined
           ).color;
           // Stock theme colors are sRGB. Composite translucent selection over the editor.
           const rgb = (color: string) => color.match(/[\d.]+/g)!.map(Number);
@@ -311,7 +366,153 @@ test('groups rapid typing in native history and renders themed selections', asyn
   }
 });
 
-test('observes Foam save hooks, auto-saves and restores accepted dirty text after reload', async () => {
+test('extends a drag into empty space and scrolls through a long note without editing it', async () => {
+  const short = '# **Short**\nlast line';
+  const long = Array.from({ length: 150 }, (_, i) => `**Line ${i + 1}**`).join(
+    '\n'
+  );
+  const window = await openVSCode({
+    files: { 'short.md': short, 'long.md': long },
+    settings: {
+      'workbench.editorAssociations': { '*.md': 'foam.livePreviewEditor' },
+      'foam.edit.linkReferenceDefinitions': 'off',
+    },
+  });
+  const { mouse } = window.page;
+  for (const theme of ['Default Dark Modern', 'Default Light Modern']) {
+    await window.updateSettings({ 'workbench.colorTheme': theme });
+    await window.openFile('short.md');
+    const frame = await window.webview('.cm-editor');
+    const scroller = frame.locator('.cm-scroller');
+    const first = frame.locator('.cm-line').first();
+    const start = (await first.boundingBox())!;
+    const area = (await scroller.boundingBox())!;
+    const selected = () => frame.evaluate(() => getSelection()?.toString());
+    await mouse.move(start.x + 16, start.y + start.height / 2);
+    await mouse.down();
+    try {
+      await mouse.move(start.x + 45, start.y + start.height / 2, { steps: 4 });
+      await expect
+        .poll(async () => (await selected())?.length ?? 0)
+        .toBeGreaterThan(0);
+      await mouse.move(area.x + area.width - 30, start.y + 80, { steps: 12 });
+      await expect.poll(selected).toContain('last line');
+    } finally {
+      await mouse.up();
+    }
+    // Selecting highlighted text should reuse the syntax DOM during a drag.
+    expect(await frame.locator('.foam-selected-text').count()).toBe(0);
+    await window.runCommand('Undo');
+    await expect
+      .poll(() => frame.locator('.cm-content').textContent())
+      .toContain('last line');
+    expect(readFileSync(join(window.workspacePath, 'short.md'), 'utf8')).toBe(
+      short
+    );
+    expect(
+      await window.page
+        .getByRole('tab', { name: /^short.md/ })
+        .evaluate(tab => tab.classList.contains('dirty'))
+    ).toBe(false);
+    await window.runCommand('View: Close Editor');
+  }
+
+  await window.openFile('long.md');
+  const frame = await window.webview('.cm-editor');
+  const scroller = frame.locator('.cm-scroller');
+  const start = (await frame.locator('.cm-line').first().boundingBox())!;
+  const area = (await scroller.boundingBox())!;
+  await mouse.move(start.x + 16, start.y + start.height / 2);
+  await mouse.down();
+  try {
+    await mouse.move(area.x + 100, area.y + area.height + 3, { steps: 60 });
+    // Use a separate final move so the last in-frame mouse event reaches the
+    // edge even when Chromium coalesces the interpolated events.
+    await mouse.move(area.x + 101, area.y + area.height + 3);
+    // Chromium can throttle the autoscroll interval in a background test window.
+    await expect
+      .poll(() => scroller.evaluate(el => el.scrollTop), { timeout: 10000 })
+      .toBeGreaterThan(50);
+  } finally {
+    await mouse.up();
+  }
+  expect(
+    await frame.locator('.cm-selectionBackground').count()
+  ).toBeGreaterThan(0);
+  await expect
+    .poll(() => frame.evaluate(() => getSelection()?.toString()))
+    .toContain('**Line 35**');
+  expect(
+    await window.page
+      .getByRole('tab', { name: /^long.md/ })
+      .evaluate(tab => tab.classList.contains('dirty'))
+  ).toBe(false);
+  expect(readFileSync(join(window.workspacePath, 'long.md'), 'utf8')).toBe(
+    long
+  );
+});
+
+test('restores the selection for undo of a replacement, paste and cut', async () => {
+  const window = await openVSCode({
+    files: { 'selection.md': 'alpha bravo' },
+    settings: {
+      'workbench.editorAssociations': { '*.md': 'foam.livePreviewEditor' },
+      'foam.edit.linkReferenceDefinitions': 'off',
+    },
+  });
+  await window.openFile('selection.md');
+  const frame = await window.webview('.cm-editor');
+  const content = frame.locator('.cm-content');
+  const keys = window.page.keyboard;
+  const selected = () => frame.evaluate(() => getSelection()?.toString());
+  await content.click();
+  await keys.press('End');
+  for (let i = 0; i < 5; i++) await keys.press('Shift+ArrowLeft');
+  await expect.poll(selected).toBe('bravo');
+
+  await keys.insertText('replacement');
+  await keys.press('ControlOrMeta+Z');
+  await expect.poll(() => content.textContent()).toBe('alpha bravo');
+  await expect.poll(selected).toBe('bravo');
+  await keys.press('ControlOrMeta+Shift+Z');
+  await expect.poll(() => content.textContent()).toBe('alpha replacement');
+  await expect.poll(selected).toBe('');
+  expect(await frame.evaluate(() => getSelection()?.focusOffset)).toBe(17);
+  await keys.press('ControlOrMeta+Z');
+  await expect.poll(selected).toBe('bravo');
+
+  await content.evaluate(element => {
+    const data = new DataTransfer();
+    data.setData('text/plain', 'pasted');
+    element.dispatchEvent(
+      new ClipboardEvent('paste', {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: data,
+      })
+    );
+  });
+  await expect.poll(() => content.textContent()).toBe('alpha pasted');
+  await keys.press('ControlOrMeta+Z');
+  await expect.poll(selected).toBe('bravo');
+  const cut = await content.evaluate(element => {
+    const data = new DataTransfer();
+    element.dispatchEvent(
+      new ClipboardEvent('cut', {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: data,
+      })
+    );
+    return data.getData('text/plain');
+  });
+  expect(cut).toBe('bravo');
+  await expect.poll(() => content.textContent()).toBe('alpha ');
+  await keys.press('ControlOrMeta+Z');
+  await expect.poll(selected).toBe('bravo');
+});
+
+test('observes Foam save hooks, auto-saves and restores dirty text after reload', async () => {
   const original = '# Saved\r\n\r\n[[target]]\r\n';
   const window = await openVSCode({
     files: { 'saved.md': original, 'target.md': '# Target\r\n' },
@@ -371,11 +572,9 @@ test('observes Foam save hooks, auto-saves and restores accepted dirty text afte
   await frame.locator('.cm-content').click();
   await window.page.keyboard.press('ControlOrMeta+Home');
   await window.page.keyboard.insertText('dirty ');
-  await expect.poll(dirty).toBe(true);
-  const pending = await text();
   await window.reload();
   frame = await window.webview('.cm-editor');
-  await expect.poll(text).toBe(pending);
+  await expect.poll(text).toBe('dirty ' + saved);
   await expect.poll(dirty).toBe(true);
   await expect
     .poll(() => frame.locator('#status').textContent(), { timeout: 5000 })

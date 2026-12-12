@@ -5,6 +5,7 @@ export type Change = {
   expected: string;
   insert: string;
 };
+export type HistoryDirection = 'undo' | 'redo';
 export type Snapshot = {
   uri: string;
   generation: string;
@@ -78,6 +79,7 @@ export type HostMessage =
         fromVersion: number;
         changes: Change[];
         origin?: { sessionId: string; requestId: string };
+        history?: HistoryDirection;
       };
     }
   | {
@@ -219,6 +221,9 @@ export function isHostMessage(v: unknown): v is HostMessage {
       isSnapshot(v.params.snapshot) &&
       version(v.params.fromVersion) &&
       changes(v.params.changes) &&
+      (v.params.history === undefined ||
+        v.params.history === 'undo' ||
+        v.params.history === 'redo') &&
       (v.params.origin === undefined ||
         (object(v.params.origin) &&
           id(v.params.origin.sessionId) &&

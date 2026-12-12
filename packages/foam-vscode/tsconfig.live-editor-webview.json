@@ -2,5 +2,5 @@
   "extends": "./tsconfig.live-editor.json",
   "compilerOptions": { "types": [], "lib": ["ES2022", "DOM"] },
   "include": ["src/vscode/features/live-editor/webview/**/*.ts"],
-  "exclude": []
+  "exclude": ["src/vscode/features/live-editor/webview/**/*.test.ts"]
 }

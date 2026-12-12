@@ -7,6 +7,7 @@ import {
 } from '../shared/protocol';
 import type {
   Change,
+  HistoryDirection,
   HostMessage,
   Request,
   Response,
@@ -18,7 +19,7 @@ export interface DocumentAdapter {
   snapshot(): Snapshot;
   apply(changes: Change[], base: Snapshot): Promise<boolean>;
   save(): Promise<boolean>;
-  history(direction: 'undo' | 'redo', version: number): Promise<void>;
+  history(direction: HistoryDirection, version: number): Promise<void>;
 }
 type Panel = {
   id: string;
@@ -200,7 +201,7 @@ export class DocumentSession {
     };
   }
 
-  changed(): void {
+  changed(history?: HistoryDirection): void {
     const next = this.adapter.snapshot();
     const before = this.current;
     this.current = next;
@@ -220,6 +221,7 @@ export class DocumentSession {
       return;
     }
     const origin =
+      !history &&
       this.applying &&
       this.applying.version === undefined &&
       next.text === this.applying.text
@@ -240,6 +242,7 @@ export class DocumentSession {
           fromVersion: before.version,
           changes: difference(before.text, next.text),
           origin,
+          history,
         },
       });
   }
